@@ -118,9 +118,9 @@ class MobilePayeService @Inject() (taiConnector: TaiConnector,
       case ex                             => throw ex
     }
 
-  def getPerson(
+  def getDeceasedStatus(
     nino: Nino
-  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Person] = citizenDetailsConnector.getPerson(nino)
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] = citizenDetailsConnector.getDeceasedStatus(nino)
 
   def getCurrentTaxCode(
     nino: Nino

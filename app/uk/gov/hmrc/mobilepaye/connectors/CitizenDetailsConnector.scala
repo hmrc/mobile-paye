@@ -19,11 +19,11 @@ package uk.gov.hmrc.mobilepaye.connectors
 import com.google.inject.{Inject, Singleton}
 import com.google.inject.name.Named
 import play.api.Logger
-import play.api.http.Status.{BAD_REQUEST, LOCKED, NOT_FOUND}
+import play.api.http.Status.{LOCKED, NOT_FOUND}
+import play.api.libs.json.JsValue
 import uk.gov.hmrc.domain.Nino
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
-import uk.gov.hmrc.mobilepaye.domain.citizendetails.Person
 import uk.gov.hmrc.http.StringContextOps
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 
@@ -34,18 +34,22 @@ class CitizenDetailsConnector @Inject() (@Named("citizen-details") citizenDetail
 
   val logger: Logger = Logger(this.getClass)
 
-  def getPerson(
+  def getDeceasedStatus(
     nino: Nino
-  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Person] =
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] =
     http
       .get(url"$citizenDetailsConnectorUrl/citizen-details/$nino/designatory-details/basic")
-      .execute[Person]
+      .execute[Either[UpstreamErrorResponse, JsValue]]
+      .map {
+        case Left(e)     => throw e
+        case Right(json) => (json \ "deceased").asOpt[Boolean].getOrElse(false)
+      }
       .recover {
         case e: UpstreamErrorResponse if e.statusCode == LOCKED =>
           logger.info("Person details are hidden")
-          throw UpstreamErrorResponse(e.getMessage(), LOCKED)
+          throw UpstreamErrorResponse(e.getMessage, LOCKED)
         case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
           logger.info(s"No details found for nino '$nino'")
-          throw UpstreamErrorResponse(e.getMessage(), NOT_FOUND)
+          throw UpstreamErrorResponse(e.getMessage, NOT_FOUND)
       }
 }
