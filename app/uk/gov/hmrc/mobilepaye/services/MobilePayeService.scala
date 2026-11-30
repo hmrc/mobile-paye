@@ -21,14 +21,13 @@ import play.api.Logger
 import uk.gov.hmrc.domain.Nino
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.mobilepaye.connectors.{CitizenDetailsConnector, MobileSimpleAssessmentConnector, ShutteringConnector, TaiConnector, TaxCalcConnector}
-import uk.gov.hmrc.mobilepaye.domain.citizendetails.Person
 import uk.gov.hmrc.mobilepaye.domain.simpleassessment.MobileSimpleAssessmentResponse
 import uk.gov.hmrc.mobilepaye.domain.tai.*
 import uk.gov.hmrc.mobilepaye.domain.types.JourneyId
 import uk.gov.hmrc.mobilepaye.domain.taxcalc.P800Status.{NotSupported, Overpaid, Underpaid}
 import uk.gov.hmrc.mobilepaye.domain.taxcalc.{P800Summary, TaxYearReconciliation}
 import uk.gov.hmrc.mobilepaye.domain.{IncomeSource, MobilePayeSummaryResponse, OtherIncome, P800Cache, P800CacheHashNino, P800Repayment, PayeIncome, TaxCodeChange}
-import uk.gov.hmrc.mobilepaye.repository.P800CacheMongo
+import uk.gov.hmrc.mobilepaye.repository.{DeceasedStatusCache, P800CacheMongo}
 
 import java.time.{LocalDateTime, ZoneId}
 import javax.inject.Named
@@ -42,6 +41,7 @@ class MobilePayeService @Inject() (taiConnector: TaiConnector,
                                    mobileSimpleAssessmentConnector: MobileSimpleAssessmentConnector,
                                    citizenDetailsConnector: CitizenDetailsConnector,
                                    shutteringConnector: ShutteringConnector,
+                                   deceasedStatusCache: DeceasedStatusCache,
                                    @Named("rUK.startDate") rUKComparisonStartDate: String,
                                    @Named("rUK.endDate") rUKComparisonEndDate: String,
                                    @Named("wales.startDate") walesComparisonStartDate: String,
@@ -120,7 +120,7 @@ class MobilePayeService @Inject() (taiConnector: TaiConnector,
 
   def getDeceasedStatus(
     nino: Nino
-  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] = citizenDetailsConnector.getDeceasedStatus(nino)
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] = deceasedStatusCache.withCache(nino) { citizenDetailsConnector.getDeceasedStatus }
 
   def getCurrentTaxCode(
     nino: Nino

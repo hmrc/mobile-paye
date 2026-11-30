@@ -25,7 +25,7 @@ import uk.gov.hmrc.mobilepaye.domain.taxcalc.TaxYearReconciliation
 import uk.gov.hmrc.mobilepaye.domain.types.JourneyId
 import uk.gov.hmrc.mobilepaye.domain.{CarBenefit, MedicalInsurance, *}
 import uk.gov.hmrc.mobilepaye.mocks.ShutteringMock
-import uk.gov.hmrc.mobilepaye.repository.P800CacheMongo
+import uk.gov.hmrc.mobilepaye.repository.{DeceasedStatusCache, P800CacheMongo}
 import uk.gov.hmrc.mobilepaye.utils.{BaseSpec, PlayMongoRepositorySupport, RateLimitedException}
 
 import java.time.format.DateTimeFormatter
@@ -41,6 +41,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
   val mockTaxCalcConnector: TaxCalcConnector = mock[TaxCalcConnector]
   val mockMobileSimpleAssessmentConnector: MobileSimpleAssessmentConnector = mock[MobileSimpleAssessmentConnector]
   val mockCitizenDetailsConnector: CitizenDetailsConnector = mock[CitizenDetailsConnector]
+  val mockDeceasedStatusCache: DeceasedStatusCache = mock[DeceasedStatusCache]
   val p800CacheMongo: P800CacheMongo = repository
   val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd\'T\'HH:mm:ss")
   val inactiveDate: String = "2020-02-01T00:00:00"
@@ -54,6 +55,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
     mockMobileSimpleAssessmentConnector,
     mockCitizenDetailsConnector,
     mockShutteringConnector,
+    mockDeceasedStatusCache,
     inactiveDate,
     inactiveDate,
     inactiveDate,
@@ -203,6 +205,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         inactiveDate,
         inactiveDate,
         activeStartDate,
@@ -241,6 +244,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         activeStartDate,
         activeEndDate,
         inactiveDate,
@@ -279,6 +283,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         inactiveDate,
         inactiveDate,
         inactiveDate,
@@ -315,6 +320,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         inactiveDate,
         inactiveDate,
         inactiveDate,
@@ -350,6 +356,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         activeStartDate,
         activeEndDate,
         inactiveDate,
@@ -538,6 +545,7 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
         mockMobileSimpleAssessmentConnector,
         mockCitizenDetailsConnector,
         mockShutteringConnector,
+        mockDeceasedStatusCache,
         inactiveDate,
         inactiveDate,
         inactiveDate,
@@ -688,6 +696,19 @@ class MobilePayeServiceSpec extends BaseSpec with PlayMongoRepositorySupport[P80
       intercept[RateLimitedException] {
         await(service.getCurrentTaxCode(nino))
       }
+    }
+  }
+
+  "getDeceasedStatus" should {
+    "fetch the deceased status from remote" in {
+
+      (mockDeceasedStatusCache.withCache(_: Nino)(_: (nino: Nino) => Future[Boolean]))
+        .expects(nino, *)
+        .returning(Future.successful(true))
+
+      val result = await(service.getDeceasedStatus(nino))
+      result shouldBe true
+
     }
   }
 
