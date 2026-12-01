@@ -90,7 +90,7 @@ class DisabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMong
 
   "Disabled DeceasedStatusCacheMongo" should {
 
-    "N calls should fetch and return remote result N times" in {
+    "fetch and return remote result N times for N consecutive calls " in {
 
       val calls = 3
 
@@ -134,7 +134,7 @@ class EnabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongo
 
   "Enabled DeceasedStatusCacheMongo" should {
 
-    "N calls should fetch and return remote result once" in {
+    "fetch and return remote result once for N consecutive calls" in {
 
       val calls = 3
 
@@ -147,7 +147,7 @@ class EnabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongo
       // seed the cache with the expected result
       val hasher = OnewayCryptoFactory.sha(appConfig.ninoHashKey)
       val hashedNino = hasher.hash(PlainText(nino.value)).value
-      insert(DeceasedStatus(hashedNino, true))
+      await(insert(DeceasedStatus(hashedNino, true)))
 
       for (_ <- 1 to calls) {
         val result = await(repository.withCache(nino)(mockRemote))
