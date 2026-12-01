@@ -19,7 +19,7 @@ package uk.gov.hmrc.mobilepaye.controllers.test
 import play.api.mvc.{Action, AnyContent, ControllerComponents}
 import uk.gov.hmrc.domain.Nino
 import uk.gov.hmrc.mobilepaye.domain.admin.FeatureFlagName
-import uk.gov.hmrc.mobilepaye.repository.P800CacheMongo
+import uk.gov.hmrc.mobilepaye.repository.{DeceasedStatusCacheMongo, P800CacheMongo}
 import uk.gov.hmrc.mobilepaye.repository.admin.AdminRepository
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendBaseController
 
@@ -31,6 +31,7 @@ import uk.gov.hmrc.mobilepaye.domain.{P800Cache, P800CacheHashNino}
 class TestController @Inject() (
   adminRepo: AdminRepository,
   p800CacheRepo: P800CacheMongo,
+  deceasedStatusCache: DeceasedStatusCacheMongo,
   val controllerComponents: ControllerComponents
 )(implicit ec: ExecutionContext)
     extends BackendBaseController {
@@ -45,14 +46,14 @@ class TestController @Inject() (
     }
   }
 
-  def getP800Cache(nino: Nino): Action[AnyContent] = Action.async {
+  def getP800CacheEntry(nino: Nino): Action[AnyContent] = Action.async {
     p800CacheRepo.selectByNino(nino).map {
       case p800cache if p800cache.nonEmpty => Ok(Json.toJson(p800cache))
       case _                               => NotFound
     }
   }
 
-  def addNino(nino: Nino, withHash: Boolean = false) = Action.async {
+  def addP800CacheEntry(nino: Nino, withHash: Boolean = false): Action[AnyContent] = Action.async {
     for {
       p800cache         <- p800CacheRepo.selectByNino(nino)
       res               <- if (p800cache.nonEmpty) p800CacheRepo.deleteMany(nino) else Future.successful(true)
@@ -66,10 +67,25 @@ class TestController @Inject() (
 
   }
 
-  def delete(nino: Nino) = Action.async {
+  def deleteP800CacheEntry(nino: Nino): Action[AnyContent] = Action.async {
     p800CacheRepo.deleteMany(nino).map {
       case true  => Ok
       case false => NotFound
     }
+  }
+
+  def getCidCacheEntry(nino: Nino): Action[AnyContent] = Action.async {
+    deceasedStatusCache.get(nino).map {
+      case Some(value) => Ok(Json.toJson(value))
+      case None        => NotFound
+    }
+  }
+
+  def addCidCacheEntry(nino: Nino, deceased: Boolean): Action[AnyContent] = Action.async {
+    deceasedStatusCache.add(nino, deceased).map(_ => Ok)
+  }
+
+  def deleteCidCacheEntry(nino: Nino): Action[AnyContent] = Action.async {
+    deceasedStatusCache.delete(nino).map(_ => Ok)
   }
 }

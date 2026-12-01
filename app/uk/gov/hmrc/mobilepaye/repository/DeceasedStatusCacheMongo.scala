@@ -50,27 +50,28 @@ type DeceasedStatusProvider = (nino: Nino) => Future[Boolean]
 
 @Singleton
 class DeceasedStatusCacheMongo @Inject() (mongo: MongoComponent, appConfig: MobilePayeConfig)(implicit executionContext: ExecutionContext)
-  extends PlayMongoRepository[DeceasedStatus](
-    collectionName = "deceased-status",
-    mongoComponent = mongo,
-    domainFormat = DeceasedStatus.format,
-    replaceIndexes = true,
-    indexes = Seq(
-      IndexModel(ascending("createdAt"),
-        IndexOptions()
-          .background(false)
-          .name("createdAt")
-          .expireAfter(appConfig.deceasedStatusCacheTtl.getSeconds, TimeUnit.SECONDS)
-      ),
-      IndexModel(ascending("nino"),
-        IndexOptions()
-          .background(false)
-          .name("nino")
-          .unique(true)
-          .sparse(true)
+    extends PlayMongoRepository[DeceasedStatus](
+      collectionName = "deceased-status",
+      mongoComponent = mongo,
+      domainFormat   = DeceasedStatus.format,
+      replaceIndexes = true,
+      indexes = Seq(
+        IndexModel(ascending("createdAt"),
+                   IndexOptions()
+                     .background(false)
+                     .name("createdAt")
+                     .expireAfter(appConfig.deceasedStatusCacheTtl.getSeconds, TimeUnit.SECONDS)
+                  ),
+        IndexModel(ascending("nino"),
+                   IndexOptions()
+                     .background(false)
+                     .name("nino")
+                     .unique(true)
+                     .sparse(true)
+                  )
       )
     )
-  ) with DeceasedStatusCache {
+    with DeceasedStatusCache {
 
   private val hasher: Sha512Crypto = OnewayCryptoFactory.sha(appConfig.ninoHashKey)
   private val cacheEnabled = appConfig.deceasedStatusCacheEnabled
@@ -98,6 +99,27 @@ class DeceasedStatusCacheMongo @Inject() (mongo: MongoComponent, appConfig: Mobi
       f(nino)
     }
 
+  }
+
+  def get(nino: Nino): Future[Option[Boolean]] = {
+    val hashedNino = hashNino(nino)
+    val queryFilter = withHashedNino(hashedNino)
+    collection.find(queryFilter).toFuture().map(_.headOption.map(_.deceased))
+  }
+
+  def add(nino: Nino, deceased: Boolean): Future[Unit] = {
+    val hashedNino = hashNino(nino)
+    val queryFilter = withHashedNino(hashedNino)
+    collection
+      .replaceOne(queryFilter, DeceasedStatus(hashedNino, deceased), ReplaceOptions().upsert(true))
+      .toFuture()
+      .map(_ => ())
+  }
+
+  def delete(nino: Nino): Future[Unit] = {
+    val hashedNino = hashNino(nino)
+    val queryFilter = withHashedNino(hashedNino)
+    collection.deleteOne(queryFilter).toFuture().map(_ => ())
   }
 
   private def hashNino(nino: Nino) = hasher.hash(PlainText(nino.value)).value

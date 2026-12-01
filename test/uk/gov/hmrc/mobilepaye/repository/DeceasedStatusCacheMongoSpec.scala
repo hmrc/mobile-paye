@@ -26,10 +26,63 @@ import uk.gov.hmrc.mobilepaye.utils.BaseSpec
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.test.DefaultPlayMongoRepositorySupport
 import DeceasedStatusCacheMongoSpec.*
+import org.mongodb.scala.model.Filters
+import org.scalatest.OptionValues.*
 
 import scala.concurrent.{ExecutionContext, Future}
 
-class DisabledDeceasedStatusCacheSpec extends BaseSpec with DefaultPlayMongoRepositorySupport[DeceasedStatus] {
+class DeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongoRepositorySupport[DeceasedStatus] {
+  override lazy val appConfig: MobilePayeConfig = config(true)
+  override protected val repository: DeceasedStatusCacheMongo = mongoDbCache(mongoComponent, appConfig)
+
+  "DeceasedStatusCacheMongo" should {
+
+    val hasher = OnewayCryptoFactory.sha(appConfig.ninoHashKey)
+    val hashedNino = hasher.hash(PlainText(nino.value)).value
+
+    "add an entry direct to the cache" in {
+      await(deleteAll())
+
+      await(repository.add(nino, true))
+
+      val storedEntry = await(find(Filters.equal("nino", hashedNino)).map(_.headOption))
+      storedEntry.value.nino     should be(hashedNino)
+      storedEntry.value.deceased should be(true)
+    }
+
+    "retrieve an existing entry direct from the cache" in {
+      await(deleteAll())
+      await(insert(DeceasedStatus(hashedNino, true)))
+
+      val storedEntry = await(repository.get(nino))
+
+      storedEntry.value should be(true)
+    }
+
+    "retrieve empty when no entry exists" in {
+      await(deleteAll())
+
+      val storedEntry = await(repository.get(nino))
+
+      storedEntry shouldBe None
+    }
+
+    "delete an existing entry from the cache" in {
+      await(deleteAll())
+      await(insert(DeceasedStatus(hashedNino, true)))
+
+      await(repository.delete(nino))
+
+      val storedEntry = await(find(Filters.equal("nino", hashedNino)).map(_.headOption))
+      storedEntry shouldBe None
+    }
+
+  }
+
+  override def withFixture(test: NoArgTest): Outcome = super.withFixture(test)
+}
+
+class DisabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongoRepositorySupport[DeceasedStatus] {
 
   private val mockRemote = mock[DeceasedStatusProvider]
   override lazy val appConfig: MobilePayeConfig = config(false)
@@ -73,7 +126,7 @@ class DisabledDeceasedStatusCacheSpec extends BaseSpec with DefaultPlayMongoRepo
   override def withFixture(test: NoArgTest): Outcome = super.withFixture(test)
 }
 
-class EnabledDeceasedStatusCacheSpec extends BaseSpec with DefaultPlayMongoRepositorySupport[DeceasedStatus] {
+class EnabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongoRepositorySupport[DeceasedStatus] {
 
   private val mockRemote = mock[DeceasedStatusProvider]
   override lazy val appConfig: MobilePayeConfig = config(true)
