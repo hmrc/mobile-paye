@@ -144,11 +144,6 @@ class EnabledDeceasedStatusCacheMongoSpec extends BaseSpec with DefaultPlayMongo
         .returning(Future.successful(true))
         .once()
 
-      // seed the cache with the expected result
-      val hasher = OnewayCryptoFactory.sha(appConfig.ninoHashKey)
-      val hashedNino = hasher.hash(PlainText(nino.value)).value
-      await(insert(DeceasedStatus(hashedNino, true)))
-
       for (_ <- 1 to calls) {
         val result = await(repository.withCache(nino)(mockRemote))
         result should be(true)
@@ -181,9 +176,9 @@ object DeceasedStatusCacheMongoSpec {
       ConfigFactory.parseString(s"""
            |microservice.services.internal-auth.resource-type=localhostHip
            |mongodb.ttlSecond=86400
-           |mongodb.deceasedStatusCache.ttl=1d
-           |mongodb.deceasedStatusCache.enabled=$enabled
            |mongodb.hashKey=c29tZS1sb25nLXRlc3QtaGFzaC1rZXk
+           |deceasedStatusCache.ttl=1d
+           |deceasedStatusCache.enabled=$enabled
            |""".stripMargin)
     )
     MobilePayeConfig(config)

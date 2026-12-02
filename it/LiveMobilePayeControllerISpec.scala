@@ -20,7 +20,7 @@ import uk.gov.hmrc.mobilepaye.domain.taxcalc.P800Status
 import uk.gov.hmrc.mobilepaye.domain.taxcalc.P800Status.{Overpaid, Underpaid}
 import uk.gov.hmrc.mobilepaye.domain.taxcalc.RepaymentStatus.*
 import uk.gov.hmrc.mobilepaye.domain.{IncomeTaxYear, MobilePayeSummaryResponse, OtherBenefits, P800CacheHashNino, P800Repayment, PayeIncome, Shuttering}
-import uk.gov.hmrc.mobilepaye.repository.P800CacheMongo
+import uk.gov.hmrc.mobilepaye.repository.{DeceasedStatus, DeceasedStatusCacheMongo, P800CacheMongo}
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
 import uk.gov.hmrc.mongo.test.PlayMongoRepositorySupport
 import uk.gov.hmrc.time.TaxYear
@@ -33,12 +33,15 @@ import java.time.LocalDate
 import scala.concurrent.Future
 import scala.util.Random
 
-class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMongoRepositorySupport[P800CacheHashNino] {
+class LiveMobilePayeControllerISpec extends BaseISpec {
 
   val appConfig: MobilePayeConfig = MobilePayeConfig(app.configuration)
   implicit val timeout: Timeout = Timeout(5.seconds)
 
-  override val repository: PlayMongoRepository[P800CacheHashNino] = app.injector.instanceOf[P800CacheMongo]
+  override def config: Map[String, Any] = super.config ++ Map(
+    "p800CacheEnabled"            -> false,
+    "deceasedStatusCache.enabled" -> false
+  )
 
   lazy val urlWithCurrentYearAsInt =
     s"/nino/$nino/tax-year/$currentTaxYear/summary?journeyId=27085215-69a4-4027-8f72-b04b10ec16b0"
@@ -55,7 +58,6 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
   lazy val taxCodeUrl = s"/nino/$nino/tax-code?journeyId=27085215-69a4-4027-8f72-b04b10ec16b0"
 
   override def beforeEach(): Unit = {
-    dropCollection()
     when(mockFeatureFlagService.get(any()))
       .thenReturn(Future.successful(FeatureFlag(OnlinePaymentIntegration, isEnabled = false)))
     super.beforeEach()
@@ -115,7 +117,6 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
               updateEstimatedIncomeLink = Some("/check-income-tax/update-income/start")
             )
         )
-
     }
 
     "return OK and a full valid MobilePayeResponse json with duplciate emp names " in {
@@ -827,9 +828,9 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
 
       val response = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response.status                                                shouldBe 200
-      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.datePaid shouldBe a[Some[_]]
+        repayment.datePaid shouldBe a[Some[?]]
         repayment.datePaid.foreach(l => l shouldBe time)
       }
     }
@@ -1036,9 +1037,9 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
 
       val response = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response.status                                                shouldBe 200
-      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.datePaid shouldBe a[Some[_]]
+        repayment.datePaid shouldBe a[Some[?]]
         repayment.datePaid.foreach(l => l shouldBe LocalDate.now.minusWeeks(6))
       }
     }
@@ -1070,9 +1071,9 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
 
       val response = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response.status                                                shouldBe 200
-      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.amount shouldBe a[Some[_]]
+        repayment.amount shouldBe a[Some[?]]
         repayment.amount.foreach(l => l shouldBe 1000)
       }
     }
@@ -1230,9 +1231,9 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
 
       val response = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response.status                                                shouldBe 200
-      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.claimRefundLink shouldBe a[Some[_]]
+        repayment.claimRefundLink shouldBe a[Some[?]]
         repayment.claimRefundLink
           .foreach(l => l shouldBe s"/tax-you-paid/${currentTaxYear - 1}-$currentTaxYear/paid-too-much")
       }
@@ -1265,17 +1266,17 @@ class LiveMobilePayeControllerISpec extends BaseISpec with Injecting with PlayMo
 
       val response = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response.status                                                shouldBe 200
-      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.amount shouldBe a[Some[_]]
+        repayment.amount shouldBe a[Some[?]]
         repayment.amount.foreach(l => l shouldBe 1000)
       }
 
       val response2 = await(getRequestWithAuthHeaders(urlWithCurrentYearAsCurrent))
       response2.status                                                shouldBe 200
-      response2.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[_]]
+      response2.body[JsValue].as[MobilePayeSummaryResponse].repayment shouldBe a[Some[?]]
       response2.body[JsValue].as[MobilePayeSummaryResponse].repayment.foreach { repayment =>
-        repayment.amount shouldBe a[Some[_]]
+        repayment.amount shouldBe a[Some[?]]
         repayment.amount.foreach(l => l shouldBe 1000)
       }
       taxCalcCalled(nino, currentTaxYear, 2)
@@ -1589,14 +1590,10 @@ class LiveMobilePayeControllerp800CacheEnabledISpec extends BaseISpec with Injec
 
   override val repository: PlayMongoRepository[P800CacheHashNino] = app.injector.instanceOf[P800CacheMongo]
 
-  override protected def appBuilder: GuiceApplicationBuilder = new GuiceApplicationBuilder().configure(
-    config ++
-      Map(
-        "p800CacheEnabled" -> true
-      )
+  override def config: Map[String, Any] = super.config ++ Map(
+    "p800CacheEnabled"            -> true,
+    "deceasedStatusCache.enabled" -> false
   )
-
-  override implicit lazy val app: Application = appBuilder.build()
 
   implicit def ninoToString(nino: Nino): String = nino.toString()
 
@@ -1651,12 +1648,89 @@ class LiveMobilePayeControllerp800CacheEnabledISpec extends BaseISpec with Injec
         )
       )
       response2.status shouldBe 200
+      Json.parse(response2.body).as[JsValue] shouldBe Json.toJson(
+        fullMobilePayeResponse.copy(employments               = Some(employmentsNew),
+                                    pensions                  = Some(pensionsNew),
+                                    updateEstimatedIncomeLink = Some("/check-income-tax/update-income/start")
+                                   )
+      )
+
+      //actually verify that the cache was used, we expect 1 call to taxcalc, not 2.
+      taxCalcCalled(nino, currentTaxYear, expectedCalls = 1)
+
+      dropCollection()
+    }
+  }
+
+}
+
+class LiveMobilePayeControllerDeceasedStatusCacheEnabledISpec extends BaseISpec with Injecting with PlayMongoRepositorySupport[DeceasedStatus] {
+
+  override val repository: PlayMongoRepository[DeceasedStatus] = app.injector.instanceOf[DeceasedStatusCacheMongo]
+
+  override def config: Map[String, Any] = super.config ++ Map(
+    "p800CacheEnabled"            -> false,
+    "deceasedStatusCache.enabled" -> true
+  )
+
+  implicit def ninoToString(nino: Nino): String = nino.toString()
+
+  s"GET /nino/$nino/tax-year/$currentTaxYear/summary" should {
+
+    "Not call citizen details for deceased status if no deceased status was found on a call less than 12h ago" in {
+
+      when(mockFeatureFlagService.get(any()))
+        .thenReturn(Future.successful(FeatureFlag(OnlinePaymentIntegration, isEnabled = true)))
+      grantAccess(nino)
+      stubForShutteringDisabled()
+      personalDetailsAreFound(nino, person)
+      nonTaxCodeIncomeIsFound(nino, nonTaxCodeIncome)
+      taxAccountSummaryIsFound(nino, taxAccountSummary)
+      taxAccountSummaryNotFound(nino, cyPlusone = true)
+      stubForEmploymentsOnly(
+        nino,
+        employments = Seq(
+          taiEmployment().copy(annualAccounts   = Seq.empty), // live and EmploymentIncome
+          taiEmployment2.copy(annualAccounts    = Seq.empty), // live and EmploymentIncome
+          taiEmploymentNew3.copy(employmentType = PensionIncome) // pension and Live
+        )
+      )
+      stubForAnnualAccounts(nino, Seq(annualAccountsNew1, annualAccountsNew5) ++ annualAccounts2)
+      stubForTaxCodeIncomes(nino, incomes = Seq(taxCodeIncomeNew1, taxCodeIncomeNew2, taxCodeIncome3))
+      taxCalcWithInstantDate(nino, currentTaxYear, LocalDate.now.minusYears(1), yearTwoType = "balanced")
+      stubForBenefits(nino, noBenefits)
+      stubForTaxCodeChangeExists(nino)
+      stubForTaxCodeChange(nino, taxCodeChangeDetails)
+
+      val response = await(
+        getRequestWithAuthHeaders(
+          s"/nino/$nino/tax-year/current/summary?journeyId=27085215-69a4-4027-8f72-b04b10ec16b0"
+        )
+      )
+
+      response.status shouldBe 200
       Json.parse(response.body).as[JsValue] shouldBe Json.toJson(
         fullMobilePayeResponse.copy(employments               = Some(employmentsNew),
                                     pensions                  = Some(pensionsNew),
                                     updateEstimatedIncomeLink = Some("/check-income-tax/update-income/start")
                                    )
       )
+
+      val response2 = await(
+        getRequestWithAuthHeaders(
+          s"/nino/$nino/tax-year/current/summary?journeyId=27085215-69a4-4027-8f72-b04b10ec16b0"
+        )
+      )
+      response2.status shouldBe 200
+      Json.parse(response2.body).as[JsValue] shouldBe Json.toJson(
+        fullMobilePayeResponse.copy(employments               = Some(employmentsNew),
+                                    pensions                  = Some(pensionsNew),
+                                    updateEstimatedIncomeLink = Some("/check-income-tax/update-income/start")
+                                   )
+      )
+
+      //actually verify that the cache was used, we expect 1 call to taxcalc, not 2.
+      personalDetailsCalled(nino, expectedCalls = 1)
 
       dropCollection()
     }

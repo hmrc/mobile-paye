@@ -34,9 +34,9 @@ class P800CacheMongoSpec extends AnyWordSpec with Matchers with ScalaFutures wit
     ConfigFactory.parseString(s"""
                                  |microservice.services.internal-auth.resource-type=localhostHip
                                  |mongodb.ttlSecond=86400
-                                 |mongodb.deceasedStatusCache.ttl=1d
-                                 |mongodb.deceasedStatusCache.enabled=false
                                  |mongodb.hashKey=c29tZS1sb25nLXRlc3QtaGFzaC1rZXk
+                                 |deceasedStatusCache.ttl=1d
+                                 |deceasedStatusCache.enabled=false
                                  |""".stripMargin)
   )
   implicit val ec: ExecutionContext = ExecutionContext.Implicits.global

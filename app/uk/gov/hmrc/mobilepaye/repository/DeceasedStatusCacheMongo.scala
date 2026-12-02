@@ -90,9 +90,10 @@ class DeceasedStatusCacheMongo @Inject() (mongo: MongoComponent, appConfig: Mobi
       deceased.flatMap {
         case Some(deceasedStatus) => Future.successful(deceasedStatus)
         case None =>
-          f(nino).map { fetchedDeceasedStatus =>
+          f(nino).flatMap { fetchedDeceasedStatus =>
             collection.replaceOne(queryFilter, DeceasedStatus(hashedNino, fetchedDeceasedStatus), ReplaceOptions().upsert(true))
-            fetchedDeceasedStatus
+              .toFuture()
+              .map(_ => fetchedDeceasedStatus)
           }
       }
     } else {

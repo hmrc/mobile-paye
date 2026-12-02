@@ -1,6 +1,6 @@
 package stubs
 
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, get, stubFor, urlEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, get, getRequestedFor, stubFor, urlEqualTo, verify}
 import com.github.tomakehurst.wiremock.stubbing.StubMapping
 import play.api.libs.json.Json
 import uk.gov.hmrc.mobilepaye.domain.citizendetails.Person
@@ -26,7 +26,7 @@ object CitizenDetailsStub {
     )
 
   def personalDetailsAreFound(
-    nino:   String,
+    nino: String,
     person: Person
   ): StubMapping =
     stubFor(
@@ -37,5 +37,11 @@ object CitizenDetailsStub {
             .withBody(Json.toJson(person).toString())
         )
     )
+
+  def personalDetailsCalled(
+    nino: String,
+    expectedCalls: Int = 0
+  ): Unit =
+    verify(expectedCalls, getRequestedFor(urlEqualTo(s"/citizen-details/$nino/designatory-details/basic")))
 
 }

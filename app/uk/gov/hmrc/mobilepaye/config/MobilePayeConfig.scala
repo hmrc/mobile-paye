@@ -25,7 +25,7 @@ case class MobilePayeConfig @Inject() (configuration: Configuration) {
   val internalAuthResourceType: String = configuration.get[String]("microservice.services.internal-auth.resource-type")
   val mongoTtl: Long = configuration.get[Long]("mongodb.ttlSecond")
   val ninoHashKey: String = configuration.get[String]("mongodb.hashKey")
-  val deceasedStatusCacheTtl: Duration = configuration.get[Duration]("mongodb.deceasedStatusCache.ttl")
-  val deceasedStatusCacheEnabled: Boolean = configuration.get[Boolean]("mongodb.deceasedStatusCache.enabled")
+  val deceasedStatusCacheTtl: Duration = configuration.get[Duration]("deceasedStatusCache.ttl")
+  val deceasedStatusCacheEnabled: Boolean = configuration.get[Boolean]("deceasedStatusCache.enabled")
 
 }
