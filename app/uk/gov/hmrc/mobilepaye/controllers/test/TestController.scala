@@ -76,7 +76,7 @@ class TestController @Inject() (
 
   def getCidCacheEntry(nino: Nino): Action[AnyContent] = Action.async {
     deceasedStatusCache.get(nino).map {
-      case Some(value) => Ok(Json.toJson(value))
+      case Some(value) => Ok(Json.toJson("deceased" -> value))
       case None        => NotFound
     }
   }
