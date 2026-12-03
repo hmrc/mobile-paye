@@ -17,7 +17,8 @@
 package uk.gov.hmrc.mobilepaye.connectors
 
 import org.mockito.Mockito.*
-import uk.gov.hmrc.http.{ForbiddenException, HeaderCarrier, HttpReads, InternalServerException, StringContextOps, TooManyRequestException, UnauthorizedException}
+import play.api.libs.json.{Json, JsValue}
+import uk.gov.hmrc.http.{ForbiddenException, HeaderCarrier, HttpReads, InternalServerException, StringContextOps, TooManyRequestException, UnauthorizedException, UpstreamErrorResponse}
 import uk.gov.hmrc.mobilepaye.utils.BaseSpec
 
 import java.net.URL
@@ -44,7 +45,7 @@ class CitizenDetailsConnectorSpec extends BaseSpec {
   "throw UnauthorisedException for valid nino but unauthorized user" in {
     mockCiDGet(Future.failed(new UnauthorizedException("Unauthorized")))
 
-    connector.getPerson(nino) onComplete {
+    connector.getDeceasedStatus(nino) onComplete {
       case Success(_) => fail()
       case Failure(_) =>
     }
@@ -53,7 +54,7 @@ class CitizenDetailsConnectorSpec extends BaseSpec {
   "throw ForbiddenException for valid nino for authorised user but for a different nino" in {
     mockCiDGet(Future.failed(new ForbiddenException("Forbidden")))
 
-    connector.getPerson(nino) onComplete {
+    connector.getDeceasedStatus(nino) onComplete {
       case Success(_) => fail()
       case Failure(_) =>
     }
@@ -63,17 +64,35 @@ class CitizenDetailsConnectorSpec extends BaseSpec {
   "throw InternalServerException for valid nino for authorised user when receiving a 500 response from tai" in {
     mockCiDGet(Future.failed(new InternalServerException("Internal Server Error")))
 
-    connector.getPerson(nino) onComplete {
+    connector.getDeceasedStatus(nino) onComplete {
       case Success(_) => fail()
       case Failure(_) =>
     }
 
   }
 
+  "return false when the response json does not contain a deceased field" in {
+    mockCiDGet[Either[UpstreamErrorResponse, JsValue]](Future.successful(Right(Json.obj("something-else" -> "some-value"))))
+
+    await(connector.getDeceasedStatus(nino)) shouldBe false
+  }
+
+  "return the deceased value when present in the response json as true" in {
+    mockCiDGet[Either[UpstreamErrorResponse, JsValue]](Future.successful(Right(Json.obj("deceased" -> true))))
+
+    await(connector.getDeceasedStatus(nino)) shouldBe true
+  }
+
+  "return the deceased value when present in the response json as false" in {
+    mockCiDGet[Either[UpstreamErrorResponse, JsValue]](Future.successful(Right(Json.obj("deceased" -> false))))
+
+    await(connector.getDeceasedStatus(nino)) shouldBe false
+  }
+
   "throw TooManyRequests Exception for valid nino for authorised user when receiving a 429 response from tai" in {
     mockCiDGet(Future.failed(new TooManyRequestException("TOO_MANY_REQUESTS")))
 
-    connector.getPerson(nino) onComplete {
+    connector.getDeceasedStatus(nino) onComplete {
       case Success(_) => fail()
       case Failure(_) =>
     }

@@ -139,8 +139,8 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
       .expects(*, *, *, *, *)
       .returning(f)
 
-  def mockGetPerson(f: Future[Person]) =
-    (mockMobilePayeService.getPerson(_: Nino)(_: HeaderCarrier, _: ExecutionContext)).expects(*, *, *).returning(f)
+  def mockGetDeceasedStatus(f: Future[Boolean]) =
+    (mockMobilePayeService.getDeceasedStatus(_: Nino)(_: HeaderCarrier, _: ExecutionContext)).expects(*, *, *).returning(f)
 
   def mockGetIncomeTaxHistoryYearsList(f: Future[List[IncomeTaxYear]]) =
     (mockIncomeTaxHistoryService
@@ -166,64 +166,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
 
       mockAuthorisationGrantAccess(grantAccessWithCL200)(mockAuthConnector)
       mockShutteringResponse(notShuttered)(mockShutteringConnector)
-      mockGetPerson(Future.successful(person))
-      mockGetMobilePayeResponse(
-        Future.successful(fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)))
-      )
-
-      mockAudit(nino, fullMobilePayeAudit.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)), jId1)
-
-      val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
-
-      status(result) shouldBe 200
-      contentAsJson(result) shouldBe Json.toJson(
-        fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse))
-      )
-    }
-
-    "return 200 and full paye summary data for valid authorised nino with missing first name" in {
-
-      mockAuthorisationGrantAccess(grantAccessWithCL200)(mockAuthConnector)
-      mockShutteringResponse(notShuttered)(mockShutteringConnector)
-      mockGetPerson(Future.successful(person.copy(firstName = None)))
-      mockGetMobilePayeResponse(
-        Future.successful(fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)))
-      )
-
-      mockAudit(nino, fullMobilePayeAudit.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)), jId1)
-
-      val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
-
-      status(result) shouldBe 200
-      contentAsJson(result) shouldBe Json.toJson(
-        fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse))
-      )
-    }
-
-    "return 200 and full paye summary data for valid authorised nino with missing last name" in {
-
-      mockAuthorisationGrantAccess(grantAccessWithCL200)(mockAuthConnector)
-      mockShutteringResponse(notShuttered)(mockShutteringConnector)
-      mockGetPerson(Future.successful(person.copy(lastName = None)))
-      mockGetMobilePayeResponse(
-        Future.successful(fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)))
-      )
-
-      mockAudit(nino, fullMobilePayeAudit.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)), jId1)
-
-      val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
-
-      status(result) shouldBe 200
-      contentAsJson(result) shouldBe Json.toJson(
-        fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse))
-      )
-    }
-
-    "return 200 and full paye summary data for valid authorised nino with missing first and last name" in {
-
-      mockAuthorisationGrantAccess(grantAccessWithCL200)(mockAuthConnector)
-      mockShutteringResponse(notShuttered)(mockShutteringConnector)
-      mockGetPerson(Future.successful(person.copy(firstName = None, lastName = None)))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(
         Future.successful(fullMobilePayeResponse.copy(simpleAssessment = Some(fullMobileSimpleAssessmentResponse)))
       )
@@ -240,7 +183,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
 
     "return 200 and paye summary data with no employment data for valid authorised nino" in {
       mockShutteringResponse(notShuttered)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.successful(fullMobilePayeResponse.copy(employments = None)))
       mockAuthorisationGrantAccess(grantAccessWithCL200)
       mockAudit(nino, fullMobilePayeAudit.copy(employments = None), jId1)
@@ -253,7 +196,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
 
     "return 200 and paye summary data with no pensions data for valid authorised nino" in {
       mockShutteringResponse(notShuttered)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.successful(fullMobilePayeResponse.copy(pensions = None)))
       mockAuthorisationGrantAccess(grantAccessWithCL200)
       mockAudit(nino, fullMobilePayeAudit.copy(pensions = None), jId1)
@@ -266,7 +209,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
 
     "return 200 and paye summary data with no other income data for valid authorised nino" in {
       mockShutteringResponse(notShuttered)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.successful(fullMobilePayeResponse.copy(otherIncomes = None)))
       mockAuthorisationGrantAccess(grantAccessWithCL200)
       mockAudit(nino, fullMobilePayeAudit.copy(otherIncomes = None), jId1)
@@ -280,7 +223,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 423 for a valid nino and authorised user but LOCKED returned" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.failed(UpstreamErrorResponse("locked", 423, 423)))
+      mockGetDeceasedStatus(Future.failed(UpstreamErrorResponse("locked", 423, 423)))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
 
@@ -290,7 +233,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 410 for a valid nino and authorised user but deceased user" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.successful(person.copy(deceased = true)))
+      mockGetDeceasedStatus(Future.successful(true))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
 
@@ -300,7 +243,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 500 when MobilePayeService throws an InternalServerException" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.failed(new InternalServerException("Internal Server Error")))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
@@ -311,7 +254,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 500 when MobilePayeService throws an JsonParseException" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.failed(new JsonParseException(s"GET of employments/years/$currentTaxYear Failed with MIC_RECORD")))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
@@ -346,7 +289,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 401 when handling 401 Upstream4xxResponse" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.failed(UpstreamErrorResponse("Upstream Exception", 401, 401)))
+      mockGetDeceasedStatus(Future.failed(UpstreamErrorResponse("Upstream Exception", 401, 401)))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
 
@@ -356,7 +299,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 401 when handling AuthorisationException" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.failed(new MissingBearerToken))
+      mockGetDeceasedStatus(Future.failed(new MissingBearerToken))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
 
@@ -383,7 +326,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 404 when handling NotFoundException" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.failed(new NotFoundException("Not Found Exception")))
+      mockGetDeceasedStatus(Future.failed(new NotFoundException("Not Found Exception")))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
 
@@ -393,7 +336,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 404 when handling NotFoundException in paye response" in {
       mockShutteringResponse(notShuttered)
       mockAuthorisationGrantAccess(grantAccessWithCL200)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(
         Future.failed(new NotFoundException(s"GET of employments-only/years/$currentTaxYear Failed with Employment not found"))
       )
@@ -407,7 +350,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
       import scala.util.{Success, Failure}
       mockAuthorisationGrantAccess(grantAccessWithCL200)
       mockShutteringResponse(notShuttered)
-      mockGetPerson(Future.failed(new BadRequestException("Bad Request Exception")))
+      mockGetDeceasedStatus(Future.failed(new BadRequestException("Bad Request Exception")))
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)
       status(result) shouldBe 400
     }
@@ -427,7 +370,7 @@ class LiveMobilePayeControllerSpec extends BaseSpec {
     "return 429 when too many requests to Tai" in {
       mockAuthorisationGrantAccess(grantAccessWithCL200)(mockAuthConnector)
       mockShutteringResponse(notShuttered)(mockShutteringConnector)
-      mockGetPerson(Future.successful(person))
+      mockGetDeceasedStatus(Future.successful(false))
       mockGetMobilePayeResponse(Future.failed(RateLimitedException()))
 
       val result = controller.getPayeSummary(nino, jId1, currentTaxYear)(fakeRequest)

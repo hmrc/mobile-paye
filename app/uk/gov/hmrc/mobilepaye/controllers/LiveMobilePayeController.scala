@@ -95,8 +95,8 @@ class LiveMobilePayeController @Inject() (
       shutteringConnector.getShutteringStatus(journeyId).flatMap { shuttered =>
         withShuttering(shuttered) {
           errorWrapper {
-            mobilePayeService.getPerson(nino).flatMap { person =>
-              if (person.deceased) {
+            mobilePayeService.getDeceasedStatus(nino).flatMap { deceased =>
+              if (deceased) {
                 Future.successful(Gone)
               } else {
                 mobilePayeService.getMobilePayeSummaryResponse(nino, taxYear, journeyId).map { mpr =>
