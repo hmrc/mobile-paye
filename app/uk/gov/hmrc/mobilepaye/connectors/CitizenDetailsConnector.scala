@@ -36,7 +36,8 @@ class CitizenDetailsConnector @Inject() (@Named("citizen-details") citizenDetail
 
   def getDeceasedStatus(
     nino: Nino
-  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] =
+  )(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Boolean] = {
+    logger.info(s"Getting basic details from citizen details service.")
     http
       .get(url"$citizenDetailsConnectorUrl/citizen-details/$nino/designatory-details/basic")
       .execute[Either[UpstreamErrorResponse, JsValue]]
@@ -51,5 +52,9 @@ class CitizenDetailsConnector @Inject() (@Named("citizen-details") citizenDetail
         case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
           logger.info(s"No details found for nino '$nino'")
           throw UpstreamErrorResponse(e.getMessage, NOT_FOUND)
+        case e: UpstreamErrorResponse =>
+          logger.error(s"Citizen details returned unexpected error response: ${e.getMessage}")
+          throw e
       }
+  }
 }
